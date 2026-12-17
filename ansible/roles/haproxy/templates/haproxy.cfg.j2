@@ -1,0 +1,33 @@
+global
+  log /dev/log local0
+{% if not local_test | default(false) %}
+  user haproxy
+  group haproxy
+  daemon
+{% endif %}
+defaults
+  mode http
+  timeout connect 5s
+  timeout client 30s
+  timeout server 30s
+frontend web
+  bind {{ haproxy_bind | default("0.0.0.0") }}:{{ haproxy_http_port | default(80) }}
+{% if tls_ready %}
+  bind {{ haproxy_bind | default("0.0.0.0") }}:{{ haproxy_https_port | default(443) }} ssl crt "{{ haproxy_pem_path | default("/etc/haproxy/certs/" + app_domain + ".pem") }}" ssl-min-ver TLSv1.2
+{% endif %}
+  acl acme path_beg /.well-known/acme-challenge/
+  use_backend acme if acme
+{% if tls_ready %}
+  http-request redirect scheme https code 301 if !{ ssl_fc } !acme
+{% endif %}
+  http-request set-header X-Forwarded-Proto https if { ssl_fc }
+  default_backend apps
+backend acme
+  server certbot 127.0.0.1:8888
+backend apps
+  balance roundrobin
+  option httpchk GET /healthz
+  http-check expect status 200
+{% for host in groups['apps'] %}
+  server {{ host }} {{ hostvars[host].private_ip }}:{{ hostvars[host].app_port | default(80) }} check inter 2s fall 3 rise 2
+{% endfor %}
