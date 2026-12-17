@@ -1,0 +1,14 @@
+{
+  "environment": "PRIVATE network namespace; no host firewall/SSH changes",
+  "checks": {
+    "lb_http_https_allowed": "PASS",
+    "lb_ssh_admin_allowed": "PASS",
+    "lb_ssh_other_source_denied": "PASS",
+    "lb_unneeded_port_denied": "PASS",
+    "app_http_lb_allowed": "PASS",
+    "app_http_other_source_denied": "PASS",
+    "app_https_denied": "PASS",
+    "sshd_effective_keys_only": "PASS"
+  },
+  "status": "PASS"
+}

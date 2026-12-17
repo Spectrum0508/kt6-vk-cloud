@@ -1,0 +1,92 @@
+{
+  "started_utc": "2026-12-12T15:50:30.411762+00:00",
+  "environment": "LOCAL WSL, isolated project filesystem; no VK Cloud resources",
+  "checks": {
+    "vault_ciphertext_no_plaintext": "PASS",
+    "vault_rejects_wrong_key": "PASS",
+    "vault_key_denied_to_other_uid": "PASS",
+    "mysql8_started": "PASS",
+    "ansible_vault_deploy": "PASS",
+    "ansible_logs_hide_secret": "PASS",
+    "mysql_verified_tls": "PASS",
+    "db_user_cannot_read_mysql_system_users": "PASS",
+    "mysql_rejects_wrong_password": "PASS",
+    "mysql_rejects_plaintext_connection": "PASS",
+    "kt1_generator_two_runs": "PASS",
+    "kt1_cli_verified_tls": "PASS",
+    "two_backends_health_with_real_database": "PASS",
+    "haproxy_roundrobin_real_mysql": "PASS",
+    "upstream_flask_preserved": "PASS",
+    "https_with_verified_local_ca": "PASS",
+    "untrusted_tls_rejected": "PASS",
+    "haproxy_excludes_failed_backend": "PASS",
+    "haproxy_restores_recovered_backend": "PASS",
+    "database_outage_propagates_503_to_lb": "PASS",
+    "database_recovery_restores_service": "PASS",
+    "runtime_env_permissions": "PASS"
+  },
+  "mysql_tls_cipher": "TLS_AES_256_GCM_SHA384",
+  "mysql_seed": {
+    "mysql_version": "8.0.46",
+    "tables": 200,
+    "columns_per_table": 50,
+    "min_rows": 5,
+    "max_rows": 5,
+    "invalid_rows": 0,
+    "values_checked": 50000,
+    "total_tables": 200
+  },
+  "responses": [
+    {
+      "backend": "app2",
+      "database": "devops_lab",
+      "message": "korolev-mysql-connected",
+      "mysql_version": "8.0.46"
+    },
+    {
+      "backend": "app1",
+      "database": "devops_lab",
+      "message": "korolev-mysql-connected",
+      "mysql_version": "8.0.46"
+    },
+    {
+      "backend": "app2",
+      "database": "devops_lab",
+      "message": "korolev-mysql-connected",
+      "mysql_version": "8.0.46"
+    },
+    {
+      "backend": "app1",
+      "database": "devops_lab",
+      "message": "korolev-mysql-connected",
+      "mysql_version": "8.0.46"
+    },
+    {
+      "backend": "app2",
+      "database": "devops_lab",
+      "message": "korolev-mysql-connected",
+      "mysql_version": "8.0.46"
+    },
+    {
+      "backend": "app1",
+      "database": "devops_lab",
+      "message": "korolev-mysql-connected",
+      "mysql_version": "8.0.46"
+    },
+    {
+      "backend": "app2",
+      "database": "devops_lab",
+      "message": "korolev-mysql-connected",
+      "mysql_version": "8.0.46"
+    },
+    {
+      "backend": "app1",
+      "database": "devops_lab",
+      "message": "korolev-mysql-connected",
+      "mysql_version": "8.0.46"
+    }
+  ],
+  "status": "PASS",
+  "finished_utc": "2026-12-12T15:51:11.115976+00:00",
+  "all_owned_processes_stopped": true
+}
