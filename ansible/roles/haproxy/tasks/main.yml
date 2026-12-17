@@ -1,0 +1,50 @@
+- name: Install HAProxy and ACME client
+  ansible.builtin.apt: {name: [haproxy, certbot], update_cache: true}
+- name: Check domain variables
+  ansible.builtin.assert:
+    that: ["app_domain is defined", "acme_email is defined"]
+- name: Create certificate directory
+  ansible.builtin.file: {path: /etc/haproxy/certs, state: directory, mode: '0700'}
+- name: Create ACME deploy hook directory
+  ansible.builtin.file: {path: /etc/letsencrypt/renewal-hooks/deploy, state: directory, mode: '0700'}
+- name: Inspect existing combined TLS certificate
+  ansible.builtin.stat:
+    path: "/etc/haproxy/certs/{{ app_domain }}.pem"
+  register: haproxy_existing_cert
+- name: Place safe certificate renewal hook
+  ansible.builtin.template:
+    src: renew.sh.j2
+    dest: /etc/letsencrypt/renewal-hooks/deploy/haproxy.sh
+    mode: '0700'
+- name: Prepare HTTP listener for ACME validation
+  ansible.builtin.template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+    mode: '0644'
+    validate: /usr/sbin/haproxy -c -f %s
+  vars:
+    tls_ready: '{{ haproxy_existing_cert.stat.exists }}'
+  notify: Reload haproxy
+- name: Start HAProxy if not already running
+  ansible.builtin.systemd: {name: haproxy, state: started, enabled: true}
+- name: Apply HTTP/TLS configuration before certificate validation
+  ansible.builtin.meta: flush_handlers
+- name: Issue trusted certificate with HTTP-01 through HAProxy
+  ansible.builtin.command:
+    argv: [certbot, certonly, --standalone, --http-01-port, '8888', --non-interactive, --agree-tos, --email, "{{ acme_email }}", -d, "{{ app_domain }}", --deploy-hook, /etc/letsencrypt/renewal-hooks/deploy/haproxy.sh]
+    creates: "/etc/letsencrypt/live/{{ app_domain }}/fullchain.pem"
+- name: Configure TLS frontend
+  ansible.builtin.template:
+    src: haproxy.cfg.j2
+    dest: /etc/haproxy/haproxy.cfg
+    mode: '0644'
+    validate: /usr/sbin/haproxy -c -f %s
+  vars: {tls_ready: true}
+  notify: Reload haproxy
+- name: Enable certificate renewal
+  ansible.builtin.systemd: {name: certbot.timer, state: started, enabled: true}
+- name: Apply final TLS configuration
+  ansible.builtin.meta: flush_handlers
+- name: Verify certificate renewal configuration without issuing another certificate
+  ansible.builtin.command: certbot certificates
+  changed_when: false
