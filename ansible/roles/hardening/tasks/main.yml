@@ -1,0 +1,79 @@
+- name: Check intended project and administrator network
+  ansible.builtin.assert:
+    that:
+      - lab_project == 'devops-korolev'
+      - admin_cidr is defined
+      - admin_cidr != '0.0.0.0/0'
+      - admin_cidr != '::/0'
+      - ansible_connection | default('ssh') == 'ssh'
+      - ansible_user != 'root'
+- name: Install security packages
+  ansible.builtin.apt:
+    name: [ufw, fail2ban, python3-systemd]
+    update_cache: true
+- name: Permit established administrator or bastion SSH before enabling firewall
+  community.general.ufw:
+    rule: allow
+    port: '22'
+    proto: tcp
+    from_ip: "{{ hostvars[groups['lb'][0]].private_ip if inventory_hostname in groups['apps'] else admin_cidr }}"
+- name: Permit backend HTTP only from load balancer
+  community.general.ufw:
+    rule: allow
+    port: '80'
+    proto: tcp
+    from_ip: "{{ hostvars[groups['lb'][0]].private_ip }}"
+  when: inventory_hostname in groups['apps']
+- name: Permit public HTTP and HTTPS on load balancer
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: ['80', '443']
+  when: inventory_hostname in groups['lb']
+- name: Preserve SSH session access before enforcing firewall
+  ansible.builtin.assert:
+    that:
+      - ansible_env.SSH_CONNECTION is defined
+      - ansible_ssh_private_key_file is defined or lookup('env', 'SSH_AUTH_SOCK') | length > 0
+    fail_msg: 'Verify key-based SSH and set ansible_ssh_private_key_file or use ssh-agent.'
+- name: Default deny incoming traffic
+  community.general.ufw:
+    default: deny
+    direction: incoming
+    state: enabled
+- name: SSH keys only
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/00-devops-keys.conf
+    mode: '0644'
+    content: |
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      PermitRootLogin no
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload ssh
+- name: Enable fail2ban SSH jail
+  ansible.builtin.copy:
+    dest: /etc/fail2ban/jail.d/devops.local
+    mode: '0644'
+    content: |
+      [sshd]
+      enabled = true
+      backend = systemd
+      maxretry = 5
+      bantime = 600
+  notify: Restart fail2ban
+- name: Activate fail2ban
+  ansible.builtin.service: {name: fail2ban, state: started, enabled: true}
+- name: Apply security handlers
+  ansible.builtin.meta: flush_handlers
+- name: Verify effective SSH authentication policy
+  ansible.builtin.command: /usr/sbin/sshd -T
+  register: effective_sshd
+  changed_when: false
+- name: Assert password authentication and root access are disabled
+  ansible.builtin.assert:
+    that:
+      - "'passwordauthentication no' in effective_sshd.stdout_lines"
+      - "'kbdinteractiveauthentication no' in effective_sshd.stdout_lines"
+      - "'permitrootlogin no' in effective_sshd.stdout_lines"
