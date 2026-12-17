@@ -1,0 +1,11 @@
+# Populate inventory from Terraform outputs. Copy to group_vars/all.yml.
+# By default the inventory supplies the private IP. For DNS-only SAN, use the provider's DNS name.
+# db_host: mysql.example.org
+app_domain: REQUIRED_OWNED_DOMAIN
+acme_email: REQUIRED_REAL_EMAIL
+app_revision: 9cbf47d743437b09750fcb16548a382d2a3e37c1
+
+# Use the provider's actual TLS hostname. Do not disable verification for an IP/SAN mismatch.
+db_port: 3306
+db_ca_path: ''  # system trust by default; set a path plus db_ca_source for a private CA
+# db_ca_source: /controller/path/to/public-provider-ca.crt
