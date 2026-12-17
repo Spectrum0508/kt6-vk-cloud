@@ -1,0 +1,104 @@
+- name: Validate backend configuration before changes
+  ansible.builtin.assert:
+    that:
+      - db_host is defined
+      - vault_db_password is defined
+      - vault_db_password | length >= 20
+      - app_revision is match('^[a-f0-9]{40}$')
+    quiet: true
+  no_log: true
+- name: Install application dependencies
+  ansible.builtin.apt:
+    name: [git, python3-venv, python3-pip]
+    update_cache: true
+- name: Create isolated app account
+  ansible.builtin.user: {name: devopsapp, system: true, home: /opt/devopsapp}
+- name: Checkout requested upstream application
+  ansible.builtin.git:
+    repo: https://github.com/mmumshad/simple-webapp-flask.git
+    dest: /opt/devopsapp/upstream
+    version: "{{ app_revision }}"
+    update: true
+  notify: Restart application
+- name: Install runtime
+  ansible.builtin.pip:
+    name: ['Flask==3.1.2', 'gunicorn==23.0.0', 'PyMySQL==1.1.2', 'cryptography>=46,<47']
+    virtualenv: /opt/devopsapp/venv
+    virtualenv_command: python3 -m venv
+  notify: Restart application
+- name: Add database health endpoint to upstream app without replacing it
+  ansible.builtin.copy:
+    src: app_wrapper.py
+    dest: /opt/devopsapp/upstream/app_wrapper.py
+    mode: '0644'
+  notify: Restart application
+- name: Copy database initialization script
+  ansible.builtin.copy:
+    src: db_initialize.py
+    dest: /opt/devopsapp/upstream/db_initialize.py
+    mode: '0644'
+- name: Install public database CA when supplied by deployment controller
+  ansible.builtin.copy:
+    src: '{{ db_ca_source }}'
+    dest: '{{ db_ca_path }}'
+    owner: root
+    group: root
+    mode: '0644'
+  when: db_ca_source is defined
+  notify: Restart application
+- name: Write application environment from Vault
+  ansible.builtin.template:
+    src: app.env.j2
+    dest: /etc/devopsapp.env
+    owner: root
+    group: devopsapp
+    mode: '0640'
+  no_log: true
+  notify: Restart application
+- name: Initialize application database over verified TLS
+  ansible.builtin.command: /opt/devopsapp/venv/bin/python /opt/devopsapp/upstream/db_initialize.py
+  environment:
+    DB_HOST: '{{ db_host }}'
+    DB_PORT: '{{ db_port | default(3306) | string }}'
+    DB_USER: devops_app
+    DB_NAME: devops_lab
+    DB_PASSWORD: '{{ vault_db_password }}'
+    DB_TLS_REQUIRED: 'true'
+    DB_SSL_CA: '{{ db_ca_path | default("") }}'
+  no_log: true
+  changed_when: false
+- name: Configure gunicorn service
+  ansible.builtin.copy:
+    dest: /etc/systemd/system/devopsapp.service
+    mode: '0644'
+    content: |
+      [Unit]
+      After=network-online.target
+      Wants=network-online.target
+      [Service]
+      User=devopsapp
+      Group=devopsapp
+      WorkingDirectory=/opt/devopsapp/upstream
+      EnvironmentFile=/etc/devopsapp.env
+      ExecStart=/opt/devopsapp/venv/bin/gunicorn --workers 2 --bind 0.0.0.0:80 app_wrapper:app
+      AmbientCapabilities=CAP_NET_BIND_SERVICE
+      CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+      NoNewPrivileges=true
+      ProtectSystem=strict
+      PrivateTmp=true
+      Restart=on-failure
+      [Install]
+      WantedBy=multi-user.target
+  notify: Restart application
+- name: Start application
+  ansible.builtin.systemd: {name: devopsapp, state: started, enabled: true, daemon_reload: true}
+- name: Apply pending application handlers before readiness check
+  ansible.builtin.meta: flush_handlers
+- name: Verify database-aware application readiness
+  ansible.builtin.uri:
+    url: 'http://127.0.0.1/healthz'
+    status_code: 200
+  register: backend_ready
+  retries: 10
+  delay: 3
+  until: backend_ready.status == 200
