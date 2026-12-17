@@ -1,0 +1,9 @@
+lastname = "korolev"
+network_id = "REQUIRED_PROJECT_NETWORK_UUID"
+subnet_id = "REQUIRED_PROJECT_SUBNET_UUID"
+external_network_id = "REQUIRED_EXTERNAL_NETWORK_UUID"
+admin_cidr = "192.0.2.10/32" # replace with your actual public IP
+image_id = "REQUIRED_UBUNTU_22_04_IMAGE_UUID"
+flavor_id = "REQUIRED_MINIMUM_COMPATIBLE_FLAVOR_UUID"
+keypair = "REQUIRED_EXISTING_PUBLIC_KEY_NAME"
+db_flavor_id = "REQUIRED_DB_FLAVOR_UUID"
