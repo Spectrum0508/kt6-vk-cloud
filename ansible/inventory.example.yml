@@ -1,0 +1,16 @@
+all:
+  vars:
+    ansible_user: ubuntu
+    lab_project: devops-korolev
+    admin_cidr: 192.0.2.10/32
+    db_host: 10.77.0.20
+  children:
+    lb:
+      hosts:
+        lb1: {ansible_host: 203.0.113.8, private_ip: 10.77.0.10}
+    apps:
+      vars:
+        ansible_ssh_common_args: '-o ProxyJump=ubuntu@203.0.113.8'
+      hosts:
+        app1: {ansible_host: 10.77.0.11, private_ip: 10.77.0.11}
+        app2: {ansible_host: 10.77.0.12, private_ip: 10.77.0.12}

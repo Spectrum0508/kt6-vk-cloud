@@ -1,0 +1,12 @@
+- hosts: lb:apps
+  become: true
+  vars_files: [vault.yml]
+  roles: [hardening]
+- hosts: apps
+  become: true
+  vars_files: [vault.yml]
+  roles: [backend]
+- hosts: lb
+  become: true
+  vars_files: [vault.yml]
+  roles: [haproxy]
